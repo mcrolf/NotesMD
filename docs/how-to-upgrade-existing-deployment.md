@@ -38,6 +38,7 @@ docker compose up -d --build
 - **`--build`** rebuilds the API container from updated source.
 - **Postgres** keeps running with the existing **`postgres_data`** volume.
 - On startup, the server applies any new database migrations that have not run yet.
+- If you run the **Go API**, use [its upgrade steps](how-to-run-the-go-api.md#upgrade) instead. The Go API does not apply migrations.
 
 Verify:
 

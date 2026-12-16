@@ -7,6 +7,7 @@ Factual reference for **self-hosters**: environment variables, HTTP endpoints, a
 ## Base URL
 
 - Local default: `http://localhost:8080`
+- Go API default: `http://localhost:8082` (see [Run the server with the Go API](how-to-run-the-go-api.md))
 - **Your deployment:** whatever origin you enter in the app (no trailing slash; paths below are appended to that origin)
 
 **Authentication:** All routes under `/api/notes` (and other protected `/api/*` routes except register and login) require:
@@ -271,16 +272,17 @@ Set these in **`notes-app/.env`** (see `.env.example`).
 | `SPRING_DATASOURCE_URL` | JDBC URL | Overridden to `postgres:5432` inside Docker Compose |
 | `SPRING_DATASOURCE_USERNAME` | DB user | `notes` |
 | `SPRING_DATASOURCE_PASSWORD` | DB password | **Required** — must match `POSTGRES_PASSWORD` |
-| `JWT_SECRET` | HS256 signing key for login tokens | **Required**, at least 32 bytes. The API refuses to start on the `.env.example` placeholder |
-| `JWT_ISSUER` | Token issuer claim | `notes-api` |
+| `JWT_SECRET` | Signing key for login tokens (HMAC; a longer key uses a stronger hash) | **Required**, at least 32 bytes. The API refuses to start on the `.env.example` placeholder |
+| `JWT_ISSUER` | Token issuer claim | `notesmd-api` |
 | `JWT_ACCESS_TOKEN_TTL` | Access token lifetime (ISO-8601 duration). Users stay signed in this long; [sign out everywhere](#post-apiauthsign-out-everywhere) revokes tokens early | `P7D` (seven days) |
 | `CORS_ALLOWED_ORIGINS` | Allowed client origins | See [CORS](#cors) |
 | `REGISTRATION_ENABLED` | Allow `POST /api/auth/register` | `true`; set `false` after creating your accounts |
 | `LOGIN_MAX_FAILURES` | Failed logins per client address and username before lockout | `5` |
 | `LOGIN_LOCKOUT` | Lockout window (ISO-8601 duration) | `PT15M` |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | Set `framework` behind a reverse proxy so lockouts use the real client address | unset |
-| `OPENAPI_DOCS_ENABLED` | Serve `/v3/api-docs` | `true` |
+| `OPENAPI_DOCS_ENABLED` | Serve `/v3/api-docs` (Spring Boot API only) | `true` |
 | `SERVER_PORT` | API port on the host | `8080` |
+| `GO_SERVER_PORT` | Go API port on the host | `8082` |
 | `POSTGRES_PASSWORD` | Postgres container password | **Required** |
 | `POSTGRES_USER` | Postgres user | `notes` |
 | `POSTGRES_DB` | Database name | `notesMD` |
@@ -296,10 +298,11 @@ Run from **`notes-app/`**:
 |---------|------|-----------|
 | `postgres` | PostgreSQL 16; data in volume `postgres_data` | `${POSTGRES_PORT:-5432}` |
 | `api` | NotesMD API | `${SERVER_PORT:-8080}` |
+| `api-go` | Go version of the NotesMD API; off unless you start it | `${GO_SERVER_PORT:-8082}` |
 
 **Start:** `docker compose up -d`
 
-**Stop (keep data):** `docker compose down`
+**Stop (keep data):** `docker compose down`, or `docker compose --profile go down` if you run the Go API
 
 **Upgrade:** `docker compose up -d --build` — see [Upgrade an existing deployment](how-to-upgrade-existing-deployment.md)
 

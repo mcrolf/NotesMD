@@ -8,7 +8,7 @@ COMPOSE     := docker compose -f $(APP_DIR)/docker-compose.yml
 BACKUP_DIR  := backups
 
 .DEFAULT_GOAL := help
-.PHONY: help env check-env up down restart logs ps health backup db dev test
+.PHONY: help env check-env up up-go down restart logs ps health backup db dev test test-go compare
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -32,8 +32,12 @@ up: check-env ## Build and start the stack, then wait until it is healthy
 	$(COMPOSE) up -d --build --wait
 	@$(MAKE) --no-print-directory health
 
+up-go: check-env ## Build and start the Go version of the API, and the database if needed
+	$(COMPOSE) --profile go up -d --build --wait api-go
+	@$(COMPOSE) --profile go port api-go 8080 | sed 's|^0\.0\.0\.0:|Go API: http://localhost:|'
+
 down: ## Stop the stack (notes and accounts are kept in the postgres_data volume)
-	$(COMPOSE) down
+	$(COMPOSE) --profile go down
 
 restart: check-env ## Recreate the API so it reloads notes-app/.env
 	$(COMPOSE) up -d --force-recreate --wait api
@@ -64,3 +68,9 @@ dev: db ## Run the API on the host with Gradle against the Compose database
 
 test: ## Run the API test suite
 	cd $(APP_DIR)/backend && ./gradlew test
+
+test-go: ## Run the Go API test suite
+	cd $(APP_DIR)/backend-go && go vet ./... && go test ./...
+
+compare: check-env ## Check that both APIs answer the same, then load test them one after the other
+	$(APP_DIR)/backend-go/bench/run.sh
