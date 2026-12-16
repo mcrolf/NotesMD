@@ -32,8 +32,8 @@ up: check-env ## Build and start the stack, then wait until it is healthy
 	$(COMPOSE) up -d --build --wait
 	@$(MAKE) --no-print-directory health
 
-up-go: check-env ## Build and start the Go version of the API next to the running stack
-	$(COMPOSE) --profile go up -d --build --no-deps --wait api-go
+up-go: check-env ## Build and start the Go version of the API, and the database if needed
+	$(COMPOSE) --profile go up -d --build --wait api-go
 	@$(COMPOSE) --profile go port api-go 8080 | sed 's|^0\.0\.0\.0:|Go API: http://localhost:|'
 
 down: ## Stop the stack (notes and accounts are kept in the postgres_data volume)

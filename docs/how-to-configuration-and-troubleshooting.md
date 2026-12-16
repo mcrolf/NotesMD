@@ -16,6 +16,7 @@ Configuration lives in **`notes-app/.env`** (copy from `.env.example`). Docker C
 | `REGISTRATION_ENABLED` | Set `false` after creating your accounts so nobody else can register on your server |
 | `CORS_ALLOWED_ORIGINS` | Origins allowed to call your API from a browser or the desktop app (see [CORS](#fix-connection-and-cors-errors)) |
 | `SERVER_PORT` | Host port for the API (default `8080`) |
+| `GO_SERVER_PORT` | Host port for the [Go API](how-to-run-the-go-api.md), if you run it (default `8082`) |
 | `POSTGRES_PORT` | Host port for Postgres (default `5432`; usually only needed for external DB tools) |
 
 **Important:** Changing **`JWT_SECRET`** does not delete your notes, but everyone must **sign in again** in the app to get new tokens.
@@ -90,6 +91,8 @@ docker compose up -d --force-recreate api
 
 `docker restart notes-app-api` only restarts the existing container and does not reload `.env`.
 
+If you run the [Go API](how-to-run-the-go-api.md), reload it with `docker compose up -d api-go`.
+
 If the app shows *Server blocked this app. Add this app's origin to CORS_ALLOWED_ORIGINS on your server*, add the suggested origin and restart.
 
 The desktop app sends **`Origin: app://notesmd`**. Desktop builds up to 1.0.3 sent **`Origin: null`** instead; add `null` only if you still use one of those builds, and remove it after upgrading.
@@ -105,6 +108,8 @@ docker compose up -d
 ```
 
 Update the server URL in the app to match (for example `http://localhost:9090`).
+
+The Go API has its own setting, **`GO_SERVER_PORT`**. See [Run the server with the Go API](how-to-run-the-go-api.md#change-the-port).
 
 ---
 

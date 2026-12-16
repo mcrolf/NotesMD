@@ -74,6 +74,8 @@ curl -s http://localhost:8080/actuator/health
 
 You should see both services running and a JSON response indicating the API is up.
 
+This starts the Spring Boot API, which is the default. There is also a Go version that uses less memory. To try it, finish this step first, then see [Run the server with the Go API](how-to-run-the-go-api.md).
+
 ---
 
 ## Step 4: Connect the NotesMD app

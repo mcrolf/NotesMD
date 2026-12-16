@@ -32,6 +32,8 @@ When you run `docker compose up -d` from `notes-app/`:
 1. **PostgreSQL** — durable storage for users and notes.
 2. **NotesMD API** — handles registration, login, and note create/read/update/delete.
 
+There is also a Go version of the API, which you can start next to it or use in its place. It works with the same database, but it cannot create the tables. See [Run the server with the Go API](how-to-run-the-go-api.md).
+
 The API requires a **login token** (JWT) for every note operation. Each user sees **only their own notes**; the server enforces that on every request.
 
 ---

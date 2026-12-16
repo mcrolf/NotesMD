@@ -6,12 +6,8 @@ Both use the same database, the same `notes-app/.env` file, and the same sign-in
 
 ## Run it
 
-1. Start the normal stack first: `make up`. The Spring Boot API creates the database tables. The Go API cannot.
-2. Start the Go API: `make up-go`. You should see `Go API: http://localhost:8082`.
-3. In the NotesMD app, set the server URL to `http://localhost:8082`. Your notes should look the same.
-
-To use another port, set `GO_SERVER_PORT` in `notes-app/.env`.
-To stop only the Go API, run `docker stop notes-app-api-go`.
+Follow [Run the server with the Go API](../../docs/how-to-run-the-go-api.md).
+In short: run `make up` once, because only the Spring Boot API can create the database tables. Then run `make up-go`.
 
 ## Test it
 

@@ -25,6 +25,7 @@ NotesMD is **self-hosted Markdown notes**: you run the server on your own machin
 |------|----------|----------------|
 | **Tutorial** | [First run: self-host NotesMD](tutorial-first-run.md) | You want a guided path from zero to a running server and your first note. |
 | **How-to** | [Configuration and troubleshooting](how-to-configuration-and-troubleshooting.md) | You need to configure the server, connect the app, or fix CORS or login problems. |
+| **How-to** | [Run the server with the Go API](how-to-run-the-go-api.md) | You want to try the Go version of the API, which uses less memory. |
 | **How-to** | [Upgrade an existing deployment](how-to-upgrade-existing-deployment.md) | You already self-host and want a newer server release without losing your notes. |
 | **Reference** | [Server configuration and API](reference-rest-api-and-configuration.md) | You need exact environment variables, endpoints, or error codes. |
 | **Explanation** | [How NotesMD works](explanation-architecture-and-data-flow.md) | You want to understand what runs where and how your data is stored. |
