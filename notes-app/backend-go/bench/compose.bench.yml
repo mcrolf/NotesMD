@@ -1,0 +1,6 @@
+# Gives both APIs the same two CPUs during a load test. run.sh keeps the load generator on the other CPUs.
+services:
+  api:
+    cpuset: "0,1"
+  api-go:
+    cpuset: "0,1"

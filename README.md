@@ -18,6 +18,7 @@ After installing the app, open **Register** and enter your server URL (for examp
 | Path | Description |
 |------|-------------|
 | `notes-app/backend` | Spring Boot API (Java 17): JWT auth, REST notes CRUD, Flyway migrations |
+| `notes-app/backend-go` | Test version of the API in Go, for comparing the two. See its [README](notes-app/backend-go/README.md) |
 | `notes-app/docker-compose.yml` | PostgreSQL 16 + API container for self-hosting |
 | `docs/` | End-user guides: tutorial, configuration, API reference, architecture overview |
 
