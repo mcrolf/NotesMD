@@ -1,0 +1,78 @@
+# Tests both APIs, looks for known security flaws, and starts the real stack on every pull request and push to main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-api:
+    name: Go API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: notes-app/backend-go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The newest 1.27 patch, like the Dockerfile.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+          cache-dependency-path: notes-app/backend-go/go.sum
+      - name: Formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Vet and test
+        run: ./test.sh -race
+      - name: Known security flaws
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  spring-boot-api:
+    name: Spring Boot API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: notes-app/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Test
+        run: ./gradlew test --no-daemon
+
+  # Builds both images. The Go API makes the tables, then the Spring Boot API has to accept them.
+  stack:
+    name: Docker Compose stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create settings
+        run: make env
+      - name: Start the Go API on an empty database
+        run: make up-go
+      - name: Start the Spring Boot API on the same database
+        run: make up
+      - name: Show logs
+        if: failure()
+        run: docker compose -f notes-app/docker-compose.yml --profile go logs --no-color
