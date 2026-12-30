@@ -15,6 +15,7 @@ import com.notesmd.notes.repository.UserRepository;
 import com.notesmd.notes.security.JwtTokenService;
 import com.notesmd.notes.security.LoginThrottle;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +35,9 @@ public class AuthService {
     private final LoginThrottle loginThrottle;
     private final AuthProperties authProperties;
 
+    /** Hash of a random password, checked when no user matches so that sign-in takes as long as for a real username. */
+    private final String unknownUserHash;
+
     public AuthService(
             UserRepository userRepository,
             NoteRepository noteRepository,
@@ -47,6 +51,7 @@ public class AuthService {
         this.jwtTokenService = jwtTokenService;
         this.loginThrottle = loginThrottle;
         this.authProperties = authProperties;
+        this.unknownUserHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -69,13 +74,10 @@ public class AuthService {
     public LoginResponse login(AuthCredentialsRequest request, String clientAddress) {
         String username = request.username().trim();
         loginThrottle.checkAllowed(clientAddress, username);
-        User user = userRepository
-                .findByUsername(username)
-                .filter(candidate -> canSignIn(candidate, request.password()))
-                .orElseThrow(() -> {
-                    loginThrottle.recordFailure(clientAddress, username);
-                    return new InvalidCredentialsException();
-                });
+        User user = findByCredentials(username, request.password()).orElseThrow(() -> {
+            loginThrottle.recordFailure(clientAddress, username);
+            return new InvalidCredentialsException();
+        });
         loginThrottle.recordSuccess(clientAddress, username);
         String accessToken = jwtTokenService.createAccessToken(user);
         return new LoginResponse(
@@ -100,8 +102,12 @@ public class AuthService {
         log.info("Signed out account {} everywhere", userId);
     }
 
-    private boolean canSignIn(User user, String password) {
-        return !LegacyOwnerIds.UNOWNED_NOTES_USER_ID.equals(user.getId())
-                && passwordEncoder.matches(password, user.getPasswordHash());
+    /** Always checks one password hash. Answering faster for unknown usernames would reveal which ones exist. */
+    private Optional<User> findByCredentials(String username, String password) {
+        Optional<User> user = userRepository
+                .findByUsername(username)
+                .filter(candidate -> !LegacyOwnerIds.UNOWNED_NOTES_USER_ID.equals(candidate.getId()));
+        String hash = user.map(User::getPasswordHash).orElse(unknownUserHash);
+        return passwordEncoder.matches(password, hash) ? user : Optional.empty();
     }
 }
