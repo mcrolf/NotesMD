@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -22,7 +23,7 @@ type Config struct {
 	LoginMaxFailures    int
 	LoginLockout        time.Duration
 	AllowedOrigins      []string
-	TrustForwardedFor   bool
+	TrustedProxies      []string
 	ListenAddress       string
 }
 
@@ -36,7 +37,8 @@ func Load() (Config, error) {
 	if failuresErr == nil && maxFailures < 1 {
 		failuresErr = errors.New("LOGIN_MAX_FAILURES must be at least 1")
 	}
-	if err := errors.Join(urlErr, ttlErr, lockoutErr, registrationErr, failuresErr); err != nil {
+	trustedProxies, proxiesErr := trustedProxies()
+	if err := errors.Join(urlErr, ttlErr, lockoutErr, registrationErr, failuresErr, proxiesErr); err != nil {
 		return Config{}, fmt.Errorf("load configuration: %w", err)
 	}
 	return Config{
@@ -48,7 +50,7 @@ func Load() (Config, error) {
 		LoginMaxFailures:    maxFailures,
 		LoginLockout:        lockout,
 		AllowedOrigins:      splitList(setting("CORS_ALLOWED_ORIGINS", "http://localhost:5173,app://notesmd,null")),
-		TrustForwardedFor:   setting("SERVER_FORWARD_HEADERS_STRATEGY", "none") != "none",
+		TrustedProxies:      trustedProxies,
 		ListenAddress:       ":" + setting("SERVER_PORT", "8080"),
 	}, nil
 }
@@ -66,6 +68,25 @@ func databaseURL() (string, error) {
 	}
 	parsed.User = url.UserPassword(setting("SPRING_DATASOURCE_USERNAME", "notes"), password)
 	return parsed.String(), nil
+}
+
+// privateNetworks is where a reverse proxy on the same machine or in Docker connects from.
+const privateNetworks = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+
+// trustedProxies lists who may say which client a request came from. It is empty unless the operator turned it on.
+func trustedProxies() ([]string, error) {
+	if setting("SERVER_FORWARD_HEADERS_STRATEGY", "none") == "none" {
+		return nil, nil
+	}
+	proxies := splitList(setting("SERVER_TRUSTED_PROXIES", privateNetworks))
+	for _, proxy := range proxies {
+		_, addressErr := netip.ParseAddr(proxy)
+		_, rangeErr := netip.ParsePrefix(proxy)
+		if addressErr != nil && rangeErr != nil {
+			return nil, fmt.Errorf("SERVER_TRUSTED_PROXIES: %q is not an IP address or a range such as 10.0.0.0/8", proxy)
+		}
+	}
+	return proxies, nil
 }
 
 // isoDuration matches the ISO-8601 durations documented in .env.example, such as P7D and PT15M.

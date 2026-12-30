@@ -3,8 +3,9 @@ services:
     image: postgres:16-alpine
     container_name: notes-app-postgres
     restart: unless-stopped
+    # Only this machine can connect. The APIs do not use this port; they reach Postgres inside Compose.
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-notes}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in notes-app/.env — see .env.example}
@@ -40,8 +41,8 @@ services:
       retries: 5
       start_period: 60s
 
-  # Go Fiber version of the API, for comparing the two. It only starts when asked for: `make up-go`.
-  # It shares the database with `api`, which owns the schema and must have started once before.
+  # Go Fiber version of the API. It only starts when asked for: `make up-go`.
+  # It shares the database with `api`. Whichever starts first creates the tables.
   api-go:
     profiles: ["go"]
     build: ./backend-go

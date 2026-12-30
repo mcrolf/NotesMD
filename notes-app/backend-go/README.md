@@ -7,11 +7,11 @@ Both use the same database, the same `notes-app/.env` file, and the same sign-in
 ## Run it
 
 Follow [Run the server with the Go API](../../docs/how-to-run-the-go-api.md).
-In short: run `make up` once, because only the Spring Boot API can create the database tables. Then run `make up-go`.
+In short: run `make up-go`.
 
 ## Test it
 
-- `make test-go` runs the Go tests. They do not need a database.
+- `make test-go` runs the Go tests. It needs the Go tools and Docker. It starts its own empty PostgreSQL and removes it at the end, so your notes are safe.
 - `make compare` compares the two running APIs. It asks for your NotesMD username and password.
 
 `make compare` needs the Go tools, Python 3, and a Docker with at least 4 CPUs. It does this:
@@ -30,6 +30,18 @@ Settings you can put in front of the command:
 | `PARITY_ONLY=1` | Only compare the answers. Skip the load test. |
 | `ROUNDS=3` | Run the load test 3 times. The default is 2. Each round takes about 8 minutes. |
 | `JAVA_TOOL_OPTIONS="-Xmx256m"` | Give the Spring Boot copy extra Java options. |
+
+## Change the database tables
+
+The files in `internal/migrations/sql` make the tables. A migration is one of these files. The API runs the new ones when it starts.
+
+1. Add a file with the next number, such as `V7__what_it_does.sql`.
+2. Add the same file to `../backend/src/main/resources/db/migration`. A test fails if the two folders differ.
+3. Run `make test-go`.
+
+Never change a file that has been released. Databases that already ran it would refuse to start.
+
+Both APIs write down what they ran in the same table, `flyway_schema_history`. This is why either one can start first.
 
 ## Results from 16 December 2026
 
@@ -65,7 +77,8 @@ How to read this:
 
 - When the server breaks, the Go API answers 500. The Spring Boot API answers 401, which signs the app out.
 - After an edit, the Go API answers with the new `updatedAt`. The Spring Boot API answers with the old one.
-- The Go API does not create or change database tables.
+- The Go API answers 503 when a request takes more than 10 seconds.
+- Behind a reverse proxy, the Go API only believes the addresses in `SERVER_TRUSTED_PROXIES`. The Spring Boot API believes everyone.
 - The Go API does not serve `/v3/api-docs`.
 - The Go API refuses a number where text is expected. The Spring Boot API turns it into text.
 - The Go API refuses request bodies over 8 MB.

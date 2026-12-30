@@ -17,7 +17,7 @@ Configuration lives in **`notes-app/.env`** (copy from `.env.example`). Docker C
 | `CORS_ALLOWED_ORIGINS` | Origins allowed to call your API from a browser or the desktop app (see [CORS](#fix-connection-and-cors-errors)) |
 | `SERVER_PORT` | Host port for the API (default `8080`) |
 | `GO_SERVER_PORT` | Host port for the [Go API](how-to-run-the-go-api.md), if you run it (default `8082`) |
-| `POSTGRES_PORT` | Host port for Postgres (default `5432`; usually only needed for external DB tools) |
+| `POSTGRES_PORT` | Port for database tools on the server itself (default `5432`). See [Use a database tool from another computer](#use-a-database-tool-from-another-computer) |
 
 **Important:** Changing **`JWT_SECRET`** does not delete your notes, but everyone must **sign in again** in the app to get new tokens.
 
@@ -134,6 +134,25 @@ Do **not** run `docker compose down -v` unless you intend to wipe all notes and 
 
 ---
 
+## Use a database tool from another computer
+
+The database only accepts connections from the server it runs on. This keeps the rest of your network out.
+
+To use a tool on another computer, open an SSH tunnel. SSH is a safe way to connect to a server.
+
+1. On the other computer, run this with your own user name and server address:
+
+   ```bash
+   ssh -N -L 5433:127.0.0.1:5432 you@your-server
+   ```
+
+   It shows nothing while it works. Leave it open.
+
+2. Connect your tool to `localhost`, port `5433`.
+3. Press `Ctrl+C` in the first window when you are done.
+
+---
+
 ## Validation errors from the server
 
 Note titles are limited to **500** characters; Markdown body to **1,000,000** characters. The app surfaces these as validation errors. Details: [Server configuration and API — Error responses](reference-rest-api-and-configuration.md#error-responses).
@@ -171,5 +190,11 @@ For use outside your LAN:
 4. After creating your accounts, set **`REGISTRATION_ENABLED=false`**. Behind a reverse proxy, set **`SERVER_FORWARD_HEADERS_STRATEGY=framework`** so failed-login lockouts apply per real client.
 5. Use a strong **`JWT_SECRET`** and database password.
 6. Point the app at your public URL, for example `https://notes.yourdomain.com`.
+
+If you run the **Go API**, it must also know which address your proxy connects from:
+
+- If the proxy runs on the same machine or in Docker, you do not have to do anything.
+- If the proxy has a public address, set **`SERVER_TRUSTED_PROXIES`** to that address in `notes-app/.env`. You can list more than one, with commas in between.
+- If people on your home or office network also use the proxy, set `SERVER_TRUSTED_PROXIES` to the exact address of the proxy. Otherwise they can fake their address and get around the sign-in lockout.
 
 Firewall and TLS setup depend on your provider; the NotesMD server itself listens on the port configured in `SERVER_PORT` (default 8080).

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"strconv"
@@ -26,6 +27,7 @@ var (
 	errAuthenticationRequired = errorResponse{Status: 401, Reason: "Unauthorized", Message: "Authentication required"}
 	errMalformedBody          = errorResponse{Status: 400, Reason: "Bad Request", Message: "Malformed request body"}
 	errInternal               = errorResponse{Status: 500, Reason: "Internal Server Error", Message: "Something went wrong on the server"}
+	errTimedOut               = errorResponse{Status: 503, Reason: "Service Unavailable", Message: "The server took too long to answer; try again"}
 )
 
 // serviceErrors maps service outcomes to the Spring Boot API's responses.
@@ -49,7 +51,7 @@ func writeError(c fiber.Ctx, err error) error {
 	if errors.As(err, &lockedOut) {
 		c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(lockedOut.RetryAfter.Seconds())))
 	}
-	if response.Status == fiber.StatusInternalServerError {
+	if response.Status >= fiber.StatusInternalServerError {
 		slog.Error("Request failed", "method", c.Method(), "route", c.Route().Path, "error", err)
 	}
 	return c.Status(response.Status).JSON(response)
@@ -68,6 +70,9 @@ func responseFor(err error) errorResponse {
 	var lockedOut auth.TooManyLoginAttemptsError
 	if errors.As(err, &lockedOut) {
 		return errorResponse{Status: 429, Reason: "Too Many Requests", Message: "Too many failed sign-in attempts; try again later"}
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errTimedOut
 	}
 	var fiberError *fiber.Error
 	if errors.As(err, &fiberError) && fiberError.Code < fiber.StatusInternalServerError {

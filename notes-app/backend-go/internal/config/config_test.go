@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -28,6 +29,27 @@ func TestLoadReadsTheSpringBootSettings(t *testing.T) {
 	}
 }
 
+func TestTrustedProxies(t *testing.T) {
+	for name, tc := range map[string]struct {
+		strategy, proxies string
+		want              []string
+	}{
+		"nobody by default":            {"", "10.0.0.5", nil},
+		"nobody when turned off":       {"none", "", nil},
+		"private networks":             {"framework", "", splitList(privateNetworks)},
+		"what the operator has listed": {"framework", "10.0.0.5, 2001:db8::/32", []string{"10.0.0.5", "2001:db8::/32"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("SERVER_FORWARD_HEADERS_STRATEGY", tc.strategy)
+			t.Setenv("SERVER_TRUSTED_PROXIES", tc.proxies)
+			got, err := trustedProxies()
+			if err != nil || !slices.Equal(got, tc.want) {
+				t.Errorf("trustedProxies = %q, %v, want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestLoadRefusesInvalidSettings(t *testing.T) {
 	for name, value := range map[string]string{
 		"SPRING_DATASOURCE_PASSWORD": "",
@@ -35,9 +57,11 @@ func TestLoadRefusesInvalidSettings(t *testing.T) {
 		"LOGIN_LOCKOUT":              "soon",
 		"LOGIN_MAX_FAILURES":         "0",
 		"REGISTRATION_ENABLED":       "maybe",
+		"SERVER_TRUSTED_PROXIES":     "my-proxy",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("SPRING_DATASOURCE_PASSWORD", "test-only")
+			t.Setenv("SERVER_FORWARD_HEADERS_STRATEGY", "framework")
 			t.Setenv(name, value)
 			if _, err := Load(); err == nil {
 				t.Errorf("Load accepted %s=%q", name, value)

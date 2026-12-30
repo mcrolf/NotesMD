@@ -69,8 +69,8 @@ dev: db ## Run the API on the host with Gradle against the Compose database
 test: ## Run the API test suite
 	cd $(APP_DIR)/backend && ./gradlew test
 
-test-go: ## Run the Go API test suite
-	cd $(APP_DIR)/backend-go && go vet ./... && go test ./...
+test-go: ## Run the Go API test suite against a throwaway PostgreSQL container
+	$(APP_DIR)/backend-go/test.sh
 
 compare: check-env ## Check that both APIs answer the same, then load test them one after the other
 	$(APP_DIR)/backend-go/bench/run.sh

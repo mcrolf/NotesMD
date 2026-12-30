@@ -1,4 +1,4 @@
-// Command backend-go is the Go Fiber version of the NotesMD API. The Spring Boot API still owns the database schema.
+// Command backend-go is the Go Fiber version of the NotesMD API.
 package main
 
 import (
@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -16,13 +17,18 @@ import (
 	"github.com/mcrolf/NotesMD/notes-app/backend-go/internal/auth"
 	"github.com/mcrolf/NotesMD/notes-app/backend-go/internal/config"
 	"github.com/mcrolf/NotesMD/notes-app/backend-go/internal/httpapi"
+	"github.com/mcrolf/NotesMD/notes-app/backend-go/internal/migrations"
 	"github.com/mcrolf/NotesMD/notes-app/backend-go/internal/notes"
 )
 
 // Server limits. The pool size matches HikariCP's default, so both APIs get the same database capacity.
+// PostgreSQL gives up after the request has, so it only stops work that nobody waits for anymore.
 const (
-	maxDatabaseConnections = 10
-	shutdownTimeout        = 10 * time.Second
+	maxDatabaseConnections   = 10
+	databaseConnectTimeout   = 5 * time.Second
+	requestTimeout           = 10 * time.Second
+	databaseStatementTimeout = 15 * time.Second
+	shutdownTimeout          = 10 * time.Second
 )
 
 func main() {
@@ -44,6 +50,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if err := migrations.Apply(ctx, cfg.DatabaseURL); err != nil {
+		return err
+	}
 	pool, err := openDatabase(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -52,11 +61,12 @@ func run() error {
 
 	throttle := auth.NewLoginThrottle(cfg.LoginMaxFailures, cfg.LoginLockout)
 	app := httpapi.New(httpapi.Dependencies{
-		Auth:              auth.NewService(pool, tokens, throttle, cfg.RegistrationEnabled),
-		Notes:             notes.NewService(pool),
-		PingDatabase:      pool.Ping,
-		AllowedOrigins:    cfg.AllowedOrigins,
-		TrustForwardedFor: cfg.TrustForwardedFor,
+		Auth:           auth.NewService(pool, tokens, throttle, cfg.RegistrationEnabled),
+		Notes:          notes.NewService(pool),
+		PingDatabase:   pool.Ping,
+		AllowedOrigins: cfg.AllowedOrigins,
+		TrustedProxies: cfg.TrustedProxies,
+		RequestTimeout: requestTimeout,
 	})
 	slog.Info("API listening", "address", cfg.ListenAddress)
 	return app.Listen(cfg.ListenAddress, fiber.ListenConfig{
@@ -66,22 +76,19 @@ func run() error {
 	})
 }
 
-// openDatabase connects and checks that the Spring Boot API's migrations have created the columns used here.
+// openDatabase opens the connection pool. No connection waits forever for PostgreSQL.
 func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	poolConfig, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse database URL: %w", err)
 	}
 	poolConfig.MaxConns = maxDatabaseConnections
+	poolConfig.ConnConfig.ConnectTimeout = databaseConnectTimeout
+	poolConfig.ConnConfig.RuntimeParams["statement_timeout"] =
+		strconv.FormatInt(databaseStatementTimeout.Milliseconds(), 10)
 	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
-	}
-	_, err = pool.Exec(ctx, `SELECT u.tokens_valid_after, n.archived_at
-		FROM users u JOIN notes n ON n.owner_id = u.id LIMIT 0`)
-	if err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("check database schema (start the Spring Boot API once to create it): %w", err)
 	}
 	return pool, nil
 }

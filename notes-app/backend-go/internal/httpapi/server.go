@@ -17,11 +17,14 @@ const maxBodyBytes = 8 << 20
 
 // Dependencies are the services and settings the routes use.
 type Dependencies struct {
-	Auth              *auth.Service
-	Notes             *notes.Service
-	PingDatabase      func(context.Context) error
-	AllowedOrigins    []string
-	TrustForwardedFor bool
+	Auth           *auth.Service
+	Notes          *notes.Service
+	PingDatabase   func(context.Context) error
+	AllowedOrigins []string
+	// TrustedProxies are the addresses and ranges whose X-Forwarded-* headers are believed. Empty means none.
+	TrustedProxies []string
+	// RequestTimeout limits how long a request may take after its body has arrived.
+	RequestTimeout time.Duration
 }
 
 // New builds the Fiber app. A request that matches no route is refused as unauthenticated, like Spring Security does.
@@ -36,12 +39,16 @@ func New(deps Dependencies) *fiber.App {
 		ReadTimeout:   time.Minute,
 		IdleTimeout:   time.Minute,
 	}
-	if deps.TrustForwardedFor {
+	if len(deps.TrustedProxies) > 0 {
+		settings.TrustProxy = true
+		settings.TrustProxyConfig = fiber.TrustProxyConfig{Proxies: deps.TrustedProxies}
 		settings.ProxyHeader = fiber.HeaderXForwardedFor
+		// Makes Fiber read the header from the right and skip trusted proxies, so a client cannot choose its address.
 		settings.EnableIPValidation = true
 	}
 	app := fiber.New(settings)
-	app.Use(recovermw.New(), securityHeaders, corsPolicy(deps.AllowedOrigins))
+	app.Use(recovermw.New(), securityHeaders, corsPolicy(deps.AllowedOrigins),
+		limitDuration(deps.RequestTimeout))
 
 	health := healthHandler{pingDatabase: deps.PingDatabase}
 	app.Get("/actuator/health", health.overall)

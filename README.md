@@ -30,7 +30,7 @@ After installing the app, open **Register** and enter your server URL (for examp
 3. Confirm health: `make health` or `curl -s http://localhost:8080/actuator/health`
 4. Install the [NotesMD app](DOWNLOADS.md), open **Register**, enter your API origin (e.g. `http://localhost:8080`), and create an account.
 
-**To use the Go API instead:** do steps 1 and 2, because the Spring Boot API creates the database tables. Then run `make up-go` and enter `http://localhost:8082` in the app. Full steps: [Run the server with the Go API](docs/how-to-run-the-go-api.md).
+**To use the Go API instead:** do step 1, then run `make up-go` and enter `http://localhost:8082` in the app. Full steps: [Run the server with the Go API](docs/how-to-run-the-go-api.md).
 
 Other targets (`make help` lists them all):
 
