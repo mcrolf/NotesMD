@@ -1,8 +1,10 @@
 package httpapi
 
 import (
+	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -48,6 +50,16 @@ func corsPolicy(allowedOrigins []string) fiber.Handler {
 		if c.Method() == fiber.MethodOptions && strings.HasPrefix(c.Path(), "/api/") {
 			return c.SendStatus(fiber.StatusOK)
 		}
+		return c.Next()
+	}
+}
+
+// limitDuration cancels database work that outlasts the limit, so a stuck database cannot hold requests forever.
+func limitDuration(limit time.Duration) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		ctx, cancel := context.WithTimeout(c.Context(), limit)
+		defer cancel()
+		c.SetContext(ctx)
 		return c.Next()
 	}
 }

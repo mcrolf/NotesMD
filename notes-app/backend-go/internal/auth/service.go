@@ -29,6 +29,10 @@ const (
 	bcryptMaxBytes = 72
 )
 
+// unknownUserHash is checked when no user matches, so that sign-in takes as long as for a real username.
+// It is the hash of a random password that nobody kept.
+const unknownUserHash = "$2a$10$nB/6ZPkOMNSKQq0cgquEFOq8ACZL2SLibZdfYPpStp6fPVxjDWcxS"
+
 // unownedNotesUserID is the placeholder account from migration V2. It must never sign in.
 var unownedNotesUserID = uuid.MustParse("00000000-0000-4000-8000-000000000001")
 
@@ -98,18 +102,21 @@ func (s *Service) Login(ctx context.Context, username, password, clientAddress s
 	return Session{AccessToken: token, ExpiresIn: s.tokens.ttl, Username: username}, nil
 }
 
+// userIDForCredentials always checks one password hash. Answering faster for unknown usernames would reveal them.
 func (s *Service) userIDForCredentials(ctx context.Context, username, password string) (uuid.UUID, error) {
 	var userID uuid.UUID
 	var hash string
 	err := s.pool.QueryRow(ctx, `SELECT id, password_hash FROM users WHERE username = $1`, username).
 		Scan(&userID, &hash)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, ErrInvalidCredentials
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, fmt.Errorf("find user by username: %w", err)
 	}
-	if userID == unownedNotesUserID || bcrypt.CompareHashAndPassword([]byte(hash), bcryptInput(password)) != nil {
+	canSignIn := err == nil && userID != unownedNotesUserID
+	if !canSignIn {
+		hash = unknownUserHash
+	}
+	passwordMatches := bcrypt.CompareHashAndPassword([]byte(hash), bcryptInput(password)) == nil
+	if !canSignIn || !passwordMatches {
 		return uuid.Nil, ErrInvalidCredentials
 	}
 	return userID, nil

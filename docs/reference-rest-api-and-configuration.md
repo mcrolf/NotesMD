@@ -280,13 +280,14 @@ Set these in **`notes-app/.env`** (see `.env.example`).
 | `LOGIN_MAX_FAILURES` | Failed logins per client address and username before lockout | `5` |
 | `LOGIN_LOCKOUT` | Lockout window (ISO-8601 duration) | `PT15M` |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | Set `framework` behind a reverse proxy so lockouts use the real client address | unset |
+| `SERVER_TRUSTED_PROXIES` | Go API only. Addresses or ranges of your reverse proxy, separated by commas. Used when `SERVER_FORWARD_HEADERS_STRATEGY` is set | every private network address |
 | `OPENAPI_DOCS_ENABLED` | Serve `/v3/api-docs` (Spring Boot API only) | `true` |
 | `SERVER_PORT` | API port on the host | `8080` |
 | `GO_SERVER_PORT` | Go API port on the host | `8082` |
 | `POSTGRES_PASSWORD` | Postgres container password | **Required** |
 | `POSTGRES_USER` | Postgres user | `notes` |
 | `POSTGRES_DB` | Database name | `notesMD` |
-| `POSTGRES_PORT` | Postgres port on the host | `5432` |
+| `POSTGRES_PORT` | Postgres port on the host. Only the host itself can connect | `5432` |
 
 ---
 
@@ -296,7 +297,7 @@ Run from **`notes-app/`**:
 
 | Service | Role | Host port |
 |---------|------|-----------|
-| `postgres` | PostgreSQL 16; data in volume `postgres_data` | `${POSTGRES_PORT:-5432}` |
+| `postgres` | PostgreSQL 16; data in volume `postgres_data` | `127.0.0.1:${POSTGRES_PORT:-5432}` |
 | `api` | NotesMD API | `${SERVER_PORT:-8080}` |
 | `api-go` | Go version of the NotesMD API; off unless you start it | `${GO_SERVER_PORT:-8082}` |
 

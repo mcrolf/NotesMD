@@ -24,6 +24,12 @@ Adjust `-U` and the database name if your `.env` differs from the defaults.
 - **Legacy placeholder account.** Migration `V5` removes the internal `__legacy_unowned_notes__` user, or disables its password if notes from before user accounts still belong to it.
 - **Archive-state errors** now return `409 Conflict` instead of `404` (for example deleting a note that is not archived).
 
+### Upgrading past 30 December 2026
+
+- **The database port is closed to other computers.** Only the server itself can connect to it now. The NotesMD app does not use this port, so nothing changes for the app. If you use a database tool from another computer, see [Use a database tool from another computer](how-to-configuration-and-troubleshooting.md#use-a-database-tool-from-another-computer).
+- If you wrote an address in `POSTGRES_PORT`, such as `127.0.0.1:5432`, change it to only the number: `5432`.
+- **The Go API now uses the reverse proxy setting.** Before, it ignored `SERVER_FORWARD_HEADERS_STRATEGY`. If your proxy has a public address, also set [`SERVER_TRUSTED_PROXIES`](how-to-configuration-and-troubleshooting.md#expose-your-server-on-the-internet-overview).
+
 ---
 
 ## Upgrade steps
@@ -38,7 +44,7 @@ docker compose up -d --build
 - **`--build`** rebuilds the API container from updated source.
 - **Postgres** keeps running with the existing **`postgres_data`** volume.
 - On startup, the server applies any new database migrations that have not run yet.
-- If you run the **Go API**, use [its upgrade steps](how-to-run-the-go-api.md#upgrade) instead. The Go API does not apply migrations.
+- If you run the **Go API**, use [its upgrade steps](how-to-run-the-go-api.md#upgrade) instead.
 
 Verify:
 

@@ -29,6 +29,7 @@ func send(t *testing.T, r request) (*http.Response, string) {
 		Auth:           auth.NewService(nil, tokens, auth.NewLoginThrottle(5, time.Minute), true),
 		PingDatabase:   func(context.Context) error { return errors.New("database is down") },
 		AllowedOrigins: []string{"app://notesmd", "null"},
+		RequestTimeout: time.Minute,
 	})
 	httpRequest := httptest.NewRequest(r.method, r.path, strings.NewReader(r.body))
 	for name, value := range r.headers {
